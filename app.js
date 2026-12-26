@@ -1,0 +1,132 @@
+import { ouvrirDoc } from './docs.js';
+import { cartes, bulles } from './jeux.js';
+
+const $ = s => document.querySelector(s), vue = $('#vue'), audio = $('#audio');
+export const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+const P = { play: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', prev: 'M6 5h2v14H6zM20 5v14L9 12z', next: 'M16 5h2v14h-2zM4 5l11 7-11 7z', bas: 'M6 9l6 6 6-6', retour: 'M15 5l-7 7 7 7',
+  shuffle: 'M3 6h4l10 12h4M3 18h4l3-4M14 10l3-4h4M18 3l3 3-3 3M18 15l3 3-3 3', repeat: 'M5 11V9a3 3 0 013-3h11M16 3l3 3-3 3M19 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3', coeur: 'M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z',
+  musique: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', cartes: 'M4 6l10-3 4 15-10 3zM18 6l3 1-3 12', bulles: 'M8 12a4 4 0 100-8 4 4 0 000 8zM17 14a3 3 0 100-6 3 3 0 000 6zM11 21a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', x: 'M6 6l12 12M18 6L6 18' };
+export function icone(n) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'), plein = ['play', 'pause', 'prev', 'next'].includes(n);
+  s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', P[n]); p.setAttribute('fill', plein ? 'currentColor' : 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', plein ? '1' : '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  s.append(p); return s;
+}
+
+// Stockage local : la musique reste dans le téléphone
+const base = new Promise((ok, ko) => { const r = indexedDB.open('poche', 1); r.onupgradeneeded = () => r.result.createObjectStore('pistes', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+const bd = async (mode, fn) => { const t = (await base).transaction('pistes', mode), r = fn(t.objectStore('pistes')); return new Promise((ok, ko) => { t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => ko(t.error); }); };
+const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('poche_' + k)) ?? d; } catch { return d; } };
+const garder = (k, v) => { try { localStorage.setItem('poche_' + k, JSON.stringify(v)); } catch {} };
+
+// Lecteur audio
+let pistes = [], file = [], courant = null, url = null, shuffle = lire('shuffle', false), repeat = lire('repeat', 1), minuteur = null, filtre = '', favoris = false;
+const nom = p => { const s = p.nom.replace(/\.[^.]+$/, '').replace(/_/g, ' '), i = s.indexOf(' - '); return i > 0 ? { artiste: s.slice(0, i), titre: s.slice(i + 3) } : { artiste: 'Artiste inconnu', titre: s }; };
+const temps = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
+async function jouer(p, depart = 0, auto = true) {
+  if (!p) return;
+  courant = p; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(p.blob); audio.src = url;
+  if (depart) audio.addEventListener('loadedmetadata', () => audio.currentTime = depart, { once: true });
+  audio.playbackRate = lire('vitesse', 1);
+  if (auto) await audio.play().catch(() => {});
+  const { titre, artiste } = nom(p);
+  $('#m-titre').textContent = $('#l-titre').textContent = titre; $('#m-artiste').textContent = $('#l-artiste').textContent = artiste; $('#mini').hidden = false;
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: titre, artist: artiste, album: 'Ma Poche', artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  garder('dernier', p.id); majBoutons(); $('#liste') && liste();
+}
+function voisin(sens) {
+  if (!file.length) return;
+  const i = file.findIndex(p => p.id === courant?.id);
+  if (shuffle && file.length > 1) { let j; do j = Math.floor(Math.random() * file.length); while (j === i); return jouer(file[j]); }
+  jouer(file[(i + sens + file.length) % file.length]);
+}
+const actions = {
+  play: () => courant && (audio.paused ? audio.play() : audio.pause()), next: () => voisin(1),
+  prev: () => audio.currentTime > 4 ? audio.currentTime = 0 : voisin(-1),
+  recule: () => audio.currentTime = Math.max(0, audio.currentTime - 10), avance: () => audio.currentTime += 10,
+  shuffle: () => { shuffle = !shuffle; garder('shuffle', shuffle); majBoutons(); },
+  repeat: () => { repeat = (repeat + 1) % 3; garder('repeat', repeat); majBoutons(); },
+  vitesse: () => { const v = [1, 1.25, 1.5, 2, 0.75], n = v[(v.indexOf(audio.playbackRate) + 1) % v.length]; audio.playbackRate = n; garder('vitesse', n); majBoutons(); },
+  minuteur: () => { const durees = [0, 15, 30, 60], n = durees[(durees.indexOf(+($('#min').dataset.n || 0)) + 1) % 4]; clearTimeout(minuteur); if (n) minuteur = setTimeout(() => { audio.pause(); $('#min').dataset.n = 0; majBoutons(); }, n * 60000); $('#min').dataset.n = n; majBoutons(); },
+  fav: async () => { if (!courant) return; courant.fav = !courant.fav; await bd('readwrite', s => s.put(courant)); majBoutons(); $('#liste') && liste(); },
+  fermer: () => history.back(),
+};
+function majBoutons() {
+  const joue = !audio.paused;
+  document.querySelectorAll('[data-a=play]').forEach(b => b.replaceChildren(icone(joue ? 'pause' : 'play')));
+  $('#lecteur').classList.toggle('joue', joue);
+  $('[data-a=shuffle]').classList.toggle('on', shuffle);
+  const r = $('#lecteur [data-a=repeat]'); r.classList.toggle('on', repeat > 0); r.replaceChildren(icone('repeat'), ...(repeat === 2 ? [el('small', { textContent: '1' })] : []));
+  $('#vit').textContent = audio.playbackRate + 'x'; const n = +($('#min').dataset.n || 0); $('#min').textContent = n ? `Arrêt ${n} min` : 'Minuteur'; $('#min').classList.toggle('on', n > 0);
+  $('#fav').classList.toggle('on', !!courant?.fav); $('#fav').replaceChildren(icone('coeur'));
+}
+audio.onplay = audio.onpause = majBoutons;
+audio.ontimeupdate = () => { if (audio.duration) $('#barre').value = audio.currentTime / audio.duration * 1000; $('#t1').textContent = temps(audio.currentTime); $('#t2').textContent = temps(audio.duration); garder('position', audio.currentTime); };
+audio.onended = () => { if (repeat === 2) { audio.currentTime = 0; audio.play(); } else if (repeat === 1 || shuffle || file.findIndex(p => p.id === courant.id) < file.length - 1) voisin(1); };
+audio.onerror = () => courant && alert('Ce fichier audio ne peut pas être lu sur ce téléphone.');
+$('#barre').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
+if ('mediaSession' in navigator) for (const [a, f] of [['play', () => audio.play()], ['pause', () => audio.pause()], ['previoustrack', actions.prev], ['nexttrack', actions.next], ['seekbackward', actions.recule], ['seekforward', actions.avance], ['seekto', d => audio.currentTime = d.seekTime]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch {} }
+document.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
+$('#ouvrir').onclick = () => { history.pushState({ lecteur: 1 }, '', location.hash); $('#lecteur').hidden = false; };
+addEventListener('popstate', () => $('#lecteur').hidden = true);
+
+function liste() {
+  const zone = $('#liste');
+  const vus = pistes.filter(p => (!favoris || p.fav) && p.nom.toLowerCase().includes(filtre));
+  file = vus.length ? vus : pistes;
+  zone.replaceChildren(...vus.map(p => {
+    const { titre, artiste } = nom(p);
+    const ouvrir = el('button', { className: 'nom', onclick: () => jouer(p) }, el('span', {}, el('b', { textContent: titre }), el('small', { textContent: artiste + (p.fav ? ' · favori' : '') })));
+    const supprimer = el('button', { ariaLabel: 'Retirer', onclick: async () => { if (!confirm(`Retirer « ${titre} » de l'application ?`)) return; await bd('readwrite', s => s.delete(p.id)); pistes = pistes.filter(x => x.id !== p.id); liste(); } }, icone('x'));
+    return el('div', { className: 'item' + (p.id === courant?.id ? ' on' : '') }, ouvrir, supprimer);
+  }));
+  if (!vus.length) zone.append(el('p', { className: 'vide', textContent: pistes.length ? 'Aucun morceau trouvé.' : 'Ajoute tes morceaux : ils seront gardés dans l\'application, même sans connexion.' }));
+}
+const choisir = (accept, multiple, fn) => { const i = el('input', { type: 'file', accept, multiple, hidden: true }); i.onchange = () => { if (i.files.length) fn([...i.files]); i.remove(); }; document.body.append(i); i.click(); };
+function musique() {
+  const ajouter = () => choisir('audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac', true, async fichiers => {
+    try {
+      for (const f of fichiers) if (!pistes.some(p => p.nom === f.name && p.blob.size === f.size)) { const p = { nom: f.name, blob: f, fav: false }; p.id = await bd('readwrite', s => s.add(p)); pistes.push(p); }
+      navigator.storage?.persist?.();
+    } catch { alert('Espace insuffisant sur le téléphone pour ajouter ces morceaux.'); }
+    liste();
+  });
+  const fav = el('button', { className: 'puce' + (favoris ? ' on' : ''), textContent: 'Favoris', onclick: () => { favoris = !favoris; fav.classList.toggle('on', favoris); liste(); } });
+  vue.append(el('div', { className: 'ligne' }, el('button', { className: 'btn', textContent: 'Ajouter de la musique', onclick: ajouter }), fav, el('button', { className: 'puce', textContent: 'Tout lire', onclick: () => jouer(file[shuffle ? Math.floor(Math.random() * file.length) : 0]) })),
+    el('div', { className: 'ligne' }, el('input', { type: 'search', placeholder: 'Chercher un titre ou un artiste', value: filtre, oninput: e => { filtre = e.target.value.toLowerCase(); liste(); } })), el('div', { id: 'liste' }));
+  liste();
+}
+let urlVideo;
+function video() {
+  const v = el('video', { controls: true, playsInline: true }), titre = el('p', { className: 'vide', textContent: 'Choisis une vidéo de ton téléphone.' });
+  v.onplay = () => audio.pause(); v.onerror = () => titre.textContent = 'Format non pris en charge. Essaie un fichier MP4.'; v.hidden = true;
+  vue.append(el('button', { className: 'btn', textContent: 'Ouvrir une vidéo', onclick: () => choisir('video/*', false, ([f]) => { URL.revokeObjectURL(urlVideo); urlVideo = URL.createObjectURL(f); v.src = urlVideo; v.hidden = false; titre.textContent = f.name; v.play().catch(() => {}); }) }), titre, v);
+}
+function documents() {
+  const zone = el('div');
+  vue.append(el('button', { className: 'btn', textContent: 'Ouvrir un document', onclick: () => choisir('.pdf,.docx,.xlsx,.pptx', false, ([f]) => ouvrirDoc(f, zone)) }), el('p', { className: 'vide', textContent: 'PDF, Word (.docx), Excel (.xlsx) et PowerPoint (.pptx)' }), zone);
+}
+function accueil() {
+  const tuile = (h, i, t, s, c = '') => el('button', { className: 'tuile ' + c, onclick: () => location.hash = h }, icone(i), el('span', {}, t, el('small', { textContent: s })));
+  vue.append(el('div', { className: 'grille' }, tuile('musique', 'musique', 'Musique', `${pistes.length} morceau(x)`, 'star'), tuile('video', 'video', 'Vidéos', 'Lecteur'), tuile('documents', 'doc', 'Documents', 'PDF, Word, Excel'), tuile('cartes', 'cartes', 'Cache-argent', 'Jeu de cartes'), tuile('bulles', 'bulles', 'Bulles', 'Tire et éclate')));
+}
+
+const ecrans = { '': ['Ma Poche', accueil], musique: ['Musique', musique], video: ['Vidéos', video], documents: ['Documents', documents], cartes: ['Cache-argent', () => cartes(vue)], bulles: ['Bulles', () => bulles(vue)] };
+let quitter = null;
+export const auDepart = f => quitter = f;
+function afficher() {
+  quitter?.(); quitter = null;
+  const [titre, rendu] = ecrans[location.hash.slice(1)] || ecrans[''];
+  $('#titre').textContent = titre; $('#retour').hidden = !location.hash.slice(1); vue.replaceChildren(); rendu(); scrollTo(0, 0);
+}
+addEventListener('hashchange', afficher);
+$('#retour').append(icone('retour')); $('#retour').onclick = () => location.hash = '';
+for (const [s, n] of [['[data-a=prev]', 'prev'], ['[data-a=next]', 'next'], ['[data-a=shuffle]', 'shuffle'], ['[data-a=fermer]', 'bas']]) document.querySelectorAll(s).forEach(b => b.replaceChildren(icone(n)));
+let invite;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; $('#installer').hidden = false; });
+$('#installer').onclick = () => { invite.prompt(); $('#installer').hidden = true; };
+navigator.serviceWorker?.register('sw.js');
+try { pistes = await bd('readonly', s => s.getAll()); } catch { alert('Le stockage est indisponible (navigation privée ?).'); }
+file = pistes;
+const dernier = pistes.find(p => p.id === lire('dernier'));
+if (dernier) await jouer(dernier, lire('position', 0), false);
+majBoutons(); afficher(); $('#boot').remove();
