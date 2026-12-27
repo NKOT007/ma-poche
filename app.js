@@ -1,5 +1,6 @@
 import { ouvrirDoc } from './docs.js';
 import { cartes, bulles } from './jeux.js';
+import { convertir } from './convert.js';
 
 const $ = s => document.querySelector(s), vue = $('#vue'), audio = $('#audio');
 export const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
@@ -18,8 +19,14 @@ const bd = async (mode, fn) => { const t = (await base).transaction('pistes', mo
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('poche_' + k)) ?? d; } catch { return d; } };
 const garder = (k, v) => { try { localStorage.setItem('poche_' + k, JSON.stringify(v)); } catch {} };
 
+let effacer;
+function message(texte, duree) {
+  let m = $('#toast'); if (!m) document.body.append(m = el('div', { id: 'toast', role: 'status' }));
+  m.textContent = texte; m.hidden = !texte; clearTimeout(effacer); if (duree) effacer = setTimeout(() => m.hidden = true, duree);
+}
+
 // Lecteur audio
-let pistes = [], file = [], courant = null, url = null, shuffle = lire('shuffle', false), repeat = lire('repeat', 1), minuteur = null, filtre = '', favoris = false;
+let autoLecture = false, conversion = null, pistes = [], file = [], courant = null, url = null, shuffle = lire('shuffle', false), repeat = lire('repeat', 1), minuteur = null, filtre = '', favoris = false;
 const nom = p => { const s = p.nom.replace(/\.[^.]+$/, '').replace(/_/g, ' '), i = s.indexOf(' - '); return i > 0 ? { artiste: s.slice(0, i), titre: s.slice(i + 3) } : { artiste: 'Artiste inconnu', titre: s }; };
 const temps = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
 async function jouer(p, depart = 0, auto = true) {
@@ -28,6 +35,7 @@ async function jouer(p, depart = 0, auto = true) {
   if (depart) audio.addEventListener('loadedmetadata', () => audio.currentTime = depart, { once: true });
   audio.playbackRate = lire('vitesse', 1);
   if (auto) await audio.play().catch(() => {});
+  autoLecture = auto;
   const { titre, artiste } = nom(p);
   $('#m-titre').textContent = $('#l-titre').textContent = titre; $('#m-artiste').textContent = $('#l-artiste').textContent = artiste; $('#mini').hidden = false;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: titre, artist: artiste, album: 'Ma Poche', artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
@@ -53,7 +61,7 @@ const actions = {
 function majBoutons() {
   const joue = !audio.paused;
   document.querySelectorAll('[data-a=play]').forEach(b => b.replaceChildren(icone(joue ? 'pause' : 'play')));
-  $('#lecteur').classList.toggle('joue', joue);
+  $('#lecteur').classList.toggle('joue', joue); $('#mini').classList.toggle('joue', joue); document.querySelector('.egal')?.classList.toggle('stop', !joue);
   $('[data-a=shuffle]').classList.toggle('on', shuffle);
   const r = $('#lecteur [data-a=repeat]'); r.classList.toggle('on', repeat > 0); r.replaceChildren(icone('repeat'), ...(repeat === 2 ? [el('small', { textContent: '1' })] : []));
   $('#vit').textContent = audio.playbackRate + 'x'; const n = +($('#min').dataset.n || 0); $('#min').textContent = n ? `Arrêt ${n} min` : 'Minuteur'; $('#min').classList.toggle('on', n > 0);
@@ -62,9 +70,26 @@ function majBoutons() {
 audio.onplay = audio.onpause = majBoutons;
 audio.ontimeupdate = () => { if (audio.duration) $('#barre').value = audio.currentTime / audio.duration * 1000; $('#t1').textContent = temps(audio.currentTime); $('#t2').textContent = temps(audio.duration); garder('position', audio.currentTime); };
 audio.onended = () => { if (repeat === 2) { audio.currentTime = 0; audio.play(); } else if (repeat === 1 || shuffle || file.findIndex(p => p.id === courant.id) < file.length - 1) voisin(1); };
-audio.onerror = () => courant && alert('Ce fichier audio ne peut pas être lu sur ce téléphone.');
+// Format non lu par le téléphone : conversion une seule fois, puis enregistrement
+audio.onerror = async () => {
+  const p = courant;
+  if (!p || conversion === p.id) return;
+  if (p.converti) return message('Ce fichier ne peut pas être lu.', 4000);
+  conversion = p.id;
+  try {
+    const blob = await convertir(new File([p.blob], p.nom), false, t => message(t));
+    p.blob = blob; p.converti = true; await bd('readwrite', s => s.put(p)); message('');
+    if (courant === p) await jouer(p, 0, autoLecture);
+  } catch (e) { message(e.message || 'Conversion impossible.', 5000); }
+  conversion = null;
+};
 $('#barre').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
 if ('mediaSession' in navigator) for (const [a, f] of [['play', () => audio.play()], ['pause', () => audio.pause()], ['previoustrack', actions.prev], ['nexttrack', actions.next], ['seekbackward', actions.recule], ['seekforward', actions.avance], ['seekto', d => audio.currentTime = d.seekTime]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch {} }
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b || b.closest('.scene')) return;
+  const r = b.getBoundingClientRect(), o = el('i', { className: 'onde' });
+  o.style.left = e.clientX - r.left + 'px'; o.style.top = e.clientY - r.top + 'px'; b.append(o); setTimeout(() => o.remove(), 600);
+});
 document.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('#ouvrir').onclick = () => { history.pushState({ lecteur: 1 }, '', location.hash); $('#lecteur').hidden = false; };
 addEventListener('popstate', () => $('#lecteur').hidden = true);
@@ -77,15 +102,16 @@ function liste() {
     const { titre, artiste } = nom(p);
     const ouvrir = el('button', { className: 'nom', onclick: () => jouer(p) }, el('span', {}, el('b', { textContent: titre }), el('small', { textContent: artiste + (p.fav ? ' · favori' : '') })));
     const supprimer = el('button', { ariaLabel: 'Retirer', onclick: async () => { if (!confirm(`Retirer « ${titre} » de l'application ?`)) return; await bd('readwrite', s => s.delete(p.id)); pistes = pistes.filter(x => x.id !== p.id); liste(); } }, icone('x'));
-    return el('div', { className: 'item' + (p.id === courant?.id ? ' on' : '') }, ouvrir, supprimer);
+    const actif = p.id === courant?.id, egal = el('span', { className: 'egal' + (audio.paused ? ' stop' : '') }, el('i'), el('i'), el('i'));
+    return el('div', { className: 'item' + (actif ? ' on' : '') }, ouvrir, ...(actif ? [egal] : []), supprimer);
   }));
   if (!vus.length) zone.append(el('p', { className: 'vide', textContent: pistes.length ? 'Aucun morceau trouvé.' : 'Ajoute tes morceaux : ils seront gardés dans l\'application, même sans connexion.' }));
 }
 const choisir = (accept, multiple, fn) => { const i = el('input', { type: 'file', accept, multiple, hidden: true }); i.onchange = () => { if (i.files.length) fn([...i.files]); i.remove(); }; document.body.append(i); i.click(); };
 function musique() {
-  const ajouter = () => choisir('audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac', true, async fichiers => {
+  const ajouter = () => choisir('', true, async fichiers => {
     try {
-      for (const f of fichiers) if (!pistes.some(p => p.nom === f.name && p.blob.size === f.size)) { const p = { nom: f.name, blob: f, fav: false }; p.id = await bd('readwrite', s => s.add(p)); pistes.push(p); }
+      for (const f of fichiers.filter(f => !/\.(jpe?g|png|gif|webp|pdf|docx?|xlsx?|pptx?|txt|apk|zip)$/i.test(f.name))) if (!pistes.some(p => p.nom === f.name && p.blob.size === f.size)) { const p = { nom: f.name, blob: f, fav: false }; p.id = await bd('readwrite', s => s.add(p)); pistes.push(p); }
       navigator.storage?.persist?.();
     } catch { alert('Espace insuffisant sur le téléphone pour ajouter ces morceaux.'); }
     liste();
@@ -97,9 +123,19 @@ function musique() {
 }
 let urlVideo;
 function video() {
-  const v = el('video', { controls: true, playsInline: true }), titre = el('p', { className: 'vide', textContent: 'Choisis une vidéo de ton téléphone.' });
-  v.onplay = () => audio.pause(); v.onerror = () => titre.textContent = 'Format non pris en charge. Essaie un fichier MP4.'; v.hidden = true;
-  vue.append(el('button', { className: 'btn', textContent: 'Ouvrir une vidéo', onclick: () => choisir('video/*', false, ([f]) => { URL.revokeObjectURL(urlVideo); urlVideo = URL.createObjectURL(f); v.src = urlVideo; v.hidden = false; titre.textContent = f.name; v.play().catch(() => {}); }) }), titre, v);
+  const v = el('video', { controls: true, playsInline: true, hidden: true }), titre = el('p', { className: 'vide', textContent: 'Choisis une vidéo, quel que soit son format.' });
+  let fichier, converti = false, present = true;
+  auDepart(() => present = false);
+  const charger = blob => { URL.revokeObjectURL(urlVideo); urlVideo = URL.createObjectURL(blob); v.src = urlVideo; v.hidden = false; v.play().catch(() => {}); };
+  const secours = async () => {
+    if (converti) return titre.textContent = 'Cette vidéo ne peut pas être lue.';
+    converti = true; v.hidden = true;
+    try { const blob = await convertir(fichier, true, t => titre.textContent = t + ' Garde cet écran ouvert.'); if (present) { titre.textContent = fichier.name; charger(blob); } }
+    catch (e) { titre.textContent = e.message || 'Conversion impossible.'; }
+  };
+  v.onplay = () => audio.pause(); v.onerror = secours;
+  v.onloadedmetadata = () => { if (!v.videoWidth) secours(); }; // son seul : image non prise en charge
+  vue.append(el('button', { className: 'btn', textContent: 'Ouvrir une vidéo', onclick: () => choisir('', false, ([f]) => { fichier = f; converti = false; titre.textContent = f.name; charger(f); }) }), titre, v);
 }
 function documents() {
   const zone = el('div');
@@ -107,16 +143,17 @@ function documents() {
 }
 function accueil() {
   const tuile = (h, i, t, s, c = '') => el('button', { className: 'tuile ' + c, onclick: () => location.hash = h }, icone(i), el('span', {}, t, el('small', { textContent: s })));
-  vue.append(el('div', { className: 'grille' }, tuile('musique', 'musique', 'Musique', `${pistes.length} morceau(x)`, 'star'), tuile('video', 'video', 'Vidéos', 'Lecteur'), tuile('documents', 'doc', 'Documents', 'PDF, Word, Excel'), tuile('cartes', 'cartes', 'Cache-argent', 'Jeu de cartes'), tuile('bulles', 'bulles', 'Bulles', 'Tire et éclate')));
+  vue.append(el('div', { className: 'grille' }, tuile('musique', 'musique', 'Musique', `${pistes.length} morceau(x)`, 'star'), tuile('video', 'video', 'Vidéos', 'Lecteur'), tuile('documents', 'doc', 'Documents', 'PDF, Word, Excel'), tuile('cartes', 'cartes', 'Gobelets', 'Trouve la pièce'), tuile('bulles', 'bulles', 'Bulles', 'Tire et éclate')));
 }
 
-const ecrans = { '': ['Ma Poche', accueil], musique: ['Musique', musique], video: ['Vidéos', video], documents: ['Documents', documents], cartes: ['Cache-argent', () => cartes(vue)], bulles: ['Bulles', () => bulles(vue)] };
+const ecrans = { '': ['Ma Poche', accueil], musique: ['Musique', musique], video: ['Vidéos', video], documents: ['Documents', documents], cartes: ['Gobelets', () => cartes(vue)], bulles: ['Bulles', () => bulles(vue)] };
 let quitter = null;
 export const auDepart = f => quitter = f;
 function afficher() {
   quitter?.(); quitter = null;
   const [titre, rendu] = ecrans[location.hash.slice(1)] || ecrans[''];
   $('#titre').textContent = titre; $('#retour').hidden = !location.hash.slice(1); vue.replaceChildren(); rendu(); scrollTo(0, 0);
+  vue.classList.remove('entre'); void vue.offsetWidth; vue.classList.add('entre');
 }
 addEventListener('hashchange', afficher);
 $('#retour').append(icone('retour')); $('#retour').onclick = () => location.hash = '';
