@@ -1,5 +1,5 @@
 import { el, auDepart, icone } from './app.js';
-import { son, vibrer, confettis, sonActif, basculerSon } from './effets.js';
+import { son, vibrer, confettis, sonActif, basculerSon, musiqueFond } from './effets.js';
 
 const lire = k => { try { return +localStorage.getItem(k) || 0; } catch { return 0; } };
 const noter = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -77,7 +77,7 @@ export function cartes(vue) {
 export function bulles(vue) {
   const W = 360, H = 540, R = 20, COLS = 9, PAS = R * Math.sqrt(3), C = [['#ff8fa3', '#e11d48'], ['#a5f3fc', '#0891b2'], ['#fff0a8', '#eab308'], ['#bbf7d0', '#16a34a'], ['#ddd6fe', '#7c3aed']];
   const toile = el('canvas', { id: 'bulles', width: W * 2, height: H * 2 }), x = toile.getContext('2d');
-  const canon = { x: W / 2, y: H - 36 };
+  const canon = { x: W / 2, y: H - 44 };
   let grille, tir, suivante, balle, angle, score, rates, fini, image, niveau, eclats, chutes, textes, secousse, coups, t = 0;
   const pos = (l, c) => ({ x: R + c * R * 2 + (l % 2 ? R : 0), y: R + l * PAS });
   const larg = l => l % 2 ? COLS - 1 : COLS;
@@ -147,12 +147,12 @@ export function bulles(vue) {
     x.fillStyle = '#fb718533'; x.fillRect(0, R + 11.5 * PAS, W, 2);
     grille.forEach((li, l) => li.forEach((k, c) => { if (k === null || k === undefined) return; const p = pos(l, c), danger = rates >= 5 ? Math.sin(t) * 1.5 : 0; bulle({ x: p.x + danger, y: p.y + Math.sin(t / 22 + c * .7 + l) * 1.3 }, k); }));
     if (!fini) { visee(); if (balle) bulle(balle, balle.k); else bulle(canon, tir, R + Math.sin(t / 10)); }
-    bulle({ x: 34, y: H - 26 }, suivante, 13);
+    bulle({ x: 36, y: H - 40 }, suivante, 17); x.fillStyle = '#F6E3B4'; x.font = 'bold 11px system-ui'; x.textAlign = 'center'; x.fillText('Suivante', 36, H - 10); x.beginPath(); x.arc(canon.x, canon.y, 27, 0, 7); x.strokeStyle = '#F6E3B4'; x.lineWidth = 2.5; x.stroke();
     eclats = eclats.filter(e => e.vie > 0); for (const e of eclats) { e.x += e.vx; e.y += e.vy; e.vy += .18; e.vie -= .03; x.globalAlpha = Math.max(0, e.vie); bulle(e, e.k, 5); }
     x.globalAlpha = 1; chutes = chutes.filter(o => o.y < H + R); for (const o of chutes) { o.x += o.vx; o.y += o.vy; o.vy += .35; bulle(o, o.k); }
     x.textAlign = 'center'; textes = textes.filter(o => o.vie > 0); for (const o of textes) { o.y -= .7; o.vie -= .018; x.globalAlpha = Math.max(0, Math.min(1, o.vie)); x.font = '800 24px system-ui'; x.fillStyle = '#F6E3B4'; x.fillText(o.texte, Math.max(80, Math.min(W - 80, o.x)), o.y); }
     x.globalAlpha = 1; x.fillStyle = '#fff'; x.font = '600 14px system-ui'; x.textAlign = 'right'; x.fillText(`Niveau ${niveau} · ${score}`, W - 10, H - 30); x.fillText(`Record ${lire('poche_record_bulles')}`, W - 10, H - 10);
-    for (let i = 0; i < 6 - rates; i++) { x.beginPath(); x.arc(66 + i * 11, H - 14, 3.500, 0, 7); x.fillStyle = '#F6E3B4'; x.fill(); }
+    for (let i = 0; i < 6 - rates; i++) { x.beginPath(); x.arc(80 + i * 11, H - 14, 3.500, 0, 7); x.fillStyle = '#F6E3B4'; x.fill(); }
     if (fini) { x.fillStyle = '#000b'; x.fillRect(-20, -20, W + 40, H + 40); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '800 36px system-ui'; x.fillText(fini, W / 2, H / 2); x.font = '16px system-ui'; x.fillText(`Score ${score} · touche pour rejouer`, W / 2, H / 2 + 36); }
     image = requestAnimationFrame(boucle);
   }
@@ -166,6 +166,13 @@ export function bulles(vue) {
     if ((e.clientY - b.top) * H / b.height > H - 60 && (e.clientX - b.left) * W / b.width < 80) { [tir, suivante] = [suivante, tir]; son.glisse(); return; }
     viser(e); son.tir(); balle = { x: canon.x, y: canon.y, vx: Math.cos(angle) * 3, vy: Math.sin(angle) * 3, k: tir }; tir = suivante; suivante = coups && coups % 9 === 0 ? -1 : couleur();
   };
-  debut(); boucle(); auDepart(() => cancelAnimationFrame(image));
-  vue.append(el('p', { className: 'centre', textContent: 'Vise puis relâche. Touche la petite bulle pour l\'échanger.' }), toile, el('div', { className: 'ligne centre' }, boutonSon()));
+  debut(); boucle(); auDepart(() => { cancelAnimationFrame(image); musiqueFond(false); document.body.classList.remove('jeu'); });
+  const changer = el('button', { className: 'btn', textContent: 'Changer de boule', onclick: () => { if (balle || fini) return; [tir, suivante] = [suivante, tir]; son.glisse(); } });
+  let avecMusique = !lire('poche_sans_musique');
+  const lancerMusique = () => musiqueFond(avecMusique && sonActif() && document.querySelector('#audio').paused);
+  const musique = el('button', { className: 'puce', textContent: avecMusique ? 'Musique activée' : 'Musique coupée', onclick: () => { avecMusique = !avecMusique; noter('poche_sans_musique', avecMusique ? 0 : 1); musique.textContent = avecMusique ? 'Musique activée' : 'Musique coupée'; lancerMusique(); } });
+  let commence = false;
+  toile.addEventListener('pointerdown', () => { if (!commence) { commence = true; lancerMusique(); } });
+  document.body.classList.add('jeu');
+  vue.append(el('p', { className: 'centre', textContent: 'Vise puis relâche.' }), toile, el('div', { className: 'ligne centre' }, changer, musique, boutonSon()));
 }

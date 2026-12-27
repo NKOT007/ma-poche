@@ -58,3 +58,20 @@ button{position:relative;overflow:hidden;transition:transform .12s ease,filter .
 .secoue{animation:secoue .4s}@keyframes secoue{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:50;pointer-events:none;animation:tombe 1.8s ease-in forwards}@keyframes tombe{to{transform:translate(var(--dx),105vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+body.jeu{padding-bottom:0}body.jeu #mini{display:none}body.jeu main p{margin:0}
+body.jeu canvas#bulles{width:min(100%,calc((100dvh - 275px) * 2 / 3));height:auto;min-height:0;max-height:none;max-width:100%;margin:6px auto}
+#vinyle{width:min(52vw,26dvh)}#lecteur{justify-content:safe center}
+#ondes{width:100%;max-width:440px;height:70px;flex:none}
+#panneau{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow:auto;background:#0E4A40;border-radius:24px 24px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0009;animation:monte .3s ease;z-index:2}
+.tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.piste{display:block;margin:8px 0}.piste span{display:flex;justify-content:space-between}.piste input{width:100%;accent-color:var(--a)}
+#texte{max-height:38dvh;overflow:auto;position:relative;text-align:center}#texte p{margin:10px 0;color:var(--gris);transition:.2s;min-height:1em}#texte p.ici{color:var(--a);font-size:20px;font-weight:700}
+textarea{width:100%;background:var(--fond);color:inherit;border:1px solid #ffffff1c;border-radius:14px;font:inherit;padding:10px;margin-bottom:10px}
+.item.choix{width:100%;justify-content:flex-start;text-align:left;background:var(--fond);padding:10px}.choix b,.choix small{display:block}
+.tuile.large{grid-column:1/-1;min-height:100px}.tuile:nth-child(6){animation-delay:.3s}
+select{background:var(--carte);color:inherit;border:1px solid #ffffff1c;border-radius:14px;font:inherit;padding:0 10px}
+.fil{display:flex;overflow-x:auto;gap:6px;margin-bottom:10px}.fil button{flex:none;font-size:13px}
+.item input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--a);margin:0 4px}
+.type{flex:none;width:42px;height:42px;border-radius:12px;background:#1c6354;display:grid;place-items:center;font:700 10px system-ui;text-transform:uppercase;color:var(--a)}
+.type.dossier{background:var(--a);clip-path:polygon(0 18%,38% 18%,50% 30%,100% 30%,100% 85%,0 85%);border-radius:0}
+#apercu{position:fixed;inset:0;z-index:12;background:var(--fond);overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 14px 24px}#apercu img{max-width:100%;display:block;margin:auto}#apercu audio,#apercu video{width:100%}#apercu .tete b{overflow-wrap:anywhere}

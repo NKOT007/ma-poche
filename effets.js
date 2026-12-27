@@ -28,3 +28,19 @@ export function confettis() {
     document.body.append(c); setTimeout(() => c.remove(), 2200);
   }
 }
+
+// Petite musique de fond du jeu, synthétisée (aucun fichier à télécharger)
+let fond = null;
+export function musiqueFond(marche) {
+  clearInterval(fond); fond = null;
+  if (!marche) return;
+  const gamme = [262, 330, 392, 440, 523, 659], basses = [131, 110, 87, 98];
+  let n = 0;
+  const jouer = () => {
+    if (document.hidden) return;
+    if (n % 8 === 0) note(basses[(n / 8) % 4], 2.2, 'sine', .09);
+    if (n % 2 === 0 || Math.random() < .35) note(gamme[(n * 3 + Math.floor(n / 8)) % 6], .32, 'triangle', .045);
+    n++;
+  };
+  jouer(); fond = setInterval(jouer, 280);
+}
