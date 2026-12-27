@@ -20,7 +20,7 @@ export function appliquerReglages() {
   s.setProperty('--b', t[6]); s.setProperty('--sur', t[1]);
   document.querySelector('meta[name=theme-color]').content = t[1];
   if (etat.photo) s.setProperty('--image', `url("${etat.photo}")`);
-  s.setProperty('--voile', (etat.voile ?? 55) / 100); s.setProperty('--flou', (etat.flou ?? 0) + 'px');
+  s.setProperty('--voile', (etat.voile ?? 55) / 100); s.setProperty('--voile-c', t[1] + Math.round((etat.voile ?? 55) * 2.55).toString(16).padStart(2, '0')); s.setProperty('--flou', (etat.flou ?? 0) + 'px');
   document.body.classList.toggle('photo', !!etat.photo); document.body.classList.toggle('calme', etat.animations === false);
 }
 

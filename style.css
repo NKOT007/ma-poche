@@ -59,7 +59,6 @@ button{position:relative;overflow:hidden;transition:transform .12s ease,filter .
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:50;pointer-events:none;animation:tombe 1.8s ease-in forwards}@keyframes tombe{to{transform:translate(var(--dx),105vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
 body.jeu{padding-bottom:0}body.jeu #mini{display:none}body.jeu main p{margin:0}
-body.jeu canvas#bulles{width:min(100%,calc((100dvh - 275px) * 2 / 3));height:auto;min-height:0;max-height:none;max-width:100%;margin:6px auto}
 #vinyle{width:min(38vw,18dvh)}#lecteur{justify-content:safe center}
 #ondes{width:100%;max-width:440px;height:120px;flex:none}
 #panneau{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow:auto;background:var(--carte);border-radius:24px 24px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0009;animation:monte .3s ease;z-index:2}
@@ -74,10 +73,14 @@ body.photo::before{content:"";position:fixed;inset:0;z-index:-1;background:var(-
 body.photo{background:var(--fond)}body.photo{isolation:isolate}
 body.photo::after{content:"";position:fixed;inset:0;z-index:-1;background:var(--fond);opacity:var(--voile)}
 body.photo .tuile,body.photo .item,body.photo .score{background:color-mix(in srgb,var(--carte) 72%,transparent);backdrop-filter:blur(8px)}
-body.photo #lecteur{background:linear-gradient(color-mix(in srgb,var(--fond) calc(var(--voile) * 100%),transparent),var(--fond)),var(--image) center/cover}
+body.photo #lecteur{background-color:var(--fond);background-image:linear-gradient(var(--voile-c),var(--voile-c)),var(--image);background-size:cover;background-position:center}
 body.calme *{animation:none!important}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.themes button{justify-content:flex-start;border-radius:16px;padding:10px;border:2px solid transparent;font-size:14px}.themes button.on{border-color:#fff;color:#fff}
 .themes i{width:28px;height:28px;border-radius:50%;flex:none}
 .champ{width:100%;background:var(--carte);color:inherit;border:1px solid #ffffff1c;border-radius:14px;font:inherit;padding:11px 14px}
 h3{margin:18px 0 8px;font-size:16px;color:var(--a)}
 #chant{width:100%;max-width:440px;min-height:58px;flex:none;text-align:center;flex-direction:column;gap:2px}#chant b{color:var(--a);font-size:18px;line-height:1.3}#chant small{font-size:13px}
+body.jeu{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}body.jeu header{width:100%;flex:none}
+body.jeu main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;padding:4px 10px calc(8px + env(safe-area-inset-bottom));animation:none}
+body.jeu main>p,body.jeu main>.ligne{flex:none}body.jeu main>.ligne{margin:6px 0 0;gap:6px}body.jeu .ligne button{font-size:14px;padding:8px 12px}
+.plateau{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}body.jeu canvas#bulles{margin:0;min-height:0;max-height:none;max-width:none;flex:none}

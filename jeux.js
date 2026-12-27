@@ -166,7 +166,7 @@ export function bulles(vue) {
     if ((e.clientY - b.top) * H / b.height > H - 60 && (e.clientX - b.left) * W / b.width < 80) { [tir, suivante] = [suivante, tir]; son.glisse(); return; }
     viser(e); son.tir(); balle = { x: canon.x, y: canon.y, vx: Math.cos(angle) * 3, vy: Math.sin(angle) * 3, k: tir }; tir = suivante; suivante = coups && coups % 9 === 0 ? -1 : couleur();
   };
-  debut(); boucle(); auDepart(() => { cancelAnimationFrame(image); musiqueFond(false); document.body.classList.remove('jeu'); });
+  debut(); boucle(); auDepart(() => { cancelAnimationFrame(image); musiqueFond(false); ajuster.disconnect(); document.body.classList.remove('jeu'); });
   const changer = el('button', { className: 'btn', textContent: 'Changer de boule', onclick: () => { if (balle || fini) return; [tir, suivante] = [suivante, tir]; son.glisse(); } });
   let avecMusique = !lire('poche_sans_musique');
   const lancerMusique = () => musiqueFond(avecMusique && sonActif() && document.querySelector('#audio').paused);
@@ -174,5 +174,8 @@ export function bulles(vue) {
   let commence = false;
   toile.addEventListener('pointerdown', () => { if (!commence) { commence = true; lancerMusique(); } });
   document.body.classList.add('jeu');
-  vue.append(el('p', { className: 'centre', textContent: 'Vise puis relâche.' }), toile, el('div', { className: 'ligne centre' }, changer, musique, boutonSon()));
+  const plateau = el('div', { className: 'plateau' }, toile);
+  const ajuster = new ResizeObserver(() => { const l = Math.min(plateau.clientWidth, plateau.clientHeight * W / H); toile.style.width = l + 'px'; toile.style.height = l * H / W + 'px'; });
+  ajuster.observe(plateau);
+  vue.append(el('p', { className: 'centre', textContent: 'Vise puis relâche.' }), plateau, el('div', { className: 'ligne centre' }, changer, musique, boutonSon()));
 }
