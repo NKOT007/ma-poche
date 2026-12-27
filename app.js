@@ -1,14 +1,14 @@
 import { ouvrirDoc } from './docs.js';
 import { cartes, bulles } from './jeux.js';
 import { convertir } from './convert.js';
-import { gestionnaire } from './gestion.js';
+import { reglages, appliquerReglages, reglage } from './reglages.js';
 import { installerSon } from './son-lecteur.js';
 
 const $ = s => document.querySelector(s), vue = $('#vue'), audio = $('#audio');
 export const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
 const P = { play: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', prev: 'M6 5h2v14H6zM20 5v14L9 12z', next: 'M16 5h2v14h-2zM4 5l11 7-11 7z', bas: 'M6 9l6 6 6-6', retour: 'M15 5l-7 7 7 7',
   shuffle: 'M3 6h4l10 12h4M3 18h4l3-4M14 10l3-4h4M18 3l3 3-3 3M18 15l3 3-3 3', repeat: 'M5 11V9a3 3 0 013-3h11M16 3l3 3-3 3M19 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3', coeur: 'M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z',
-  musique: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', cartes: 'M4 6l10-3 4 15-10 3zM18 6l3 1-3 12', bulles: 'M8 12a4 4 0 100-8 4 4 0 000 8zM17 14a3 3 0 100-6 3 3 0 000 6zM11 21a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', x: 'M6 6l12 12M18 6L6 18', dossier: 'M3 6h6l2 3h10v10H3z' };
+  musique: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', cartes: 'M4 6l10-3 4 15-10 3zM18 6l3 1-3 12', bulles: 'M8 12a4 4 0 100-8 4 4 0 000 8zM17 14a3 3 0 100-6 3 3 0 000 6zM11 21a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', x: 'M6 6l12 12M18 6L6 18', reglages: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4' };
 export function icone(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'), plein = ['play', 'pause', 'prev', 'next'].includes(n);
   s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', P[n]); p.setAttribute('fill', plein ? 'currentColor' : 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', plein ? '1' : '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
@@ -146,16 +146,16 @@ function documents() {
 }
 function accueil() {
   const tuile = (h, i, t, s, c = '') => el('button', { className: 'tuile ' + c, onclick: () => location.hash = h }, icone(i), el('span', {}, t, el('small', { textContent: s })));
-  vue.append(el('div', { className: 'grille' }, tuile('musique', 'musique', 'Musique', `${pistes.length} morceau(x)`, 'star'), tuile('gestion', 'dossier', 'Gestionnaire', 'Fichiers et dossiers', 'large'), tuile('video', 'video', 'Vidéos', 'Lecteur'), tuile('documents', 'doc', 'Documents', 'PDF, Word, Excel'), tuile('cartes', 'cartes', 'Gobelets', 'Trouve la pièce'), tuile('bulles', 'bulles', 'Bulles', 'Tire et éclate')));
+  vue.append(el('div', { className: 'grille' }, tuile('musique', 'musique', 'Musique', `${pistes.length} morceau(x)`, 'star'), tuile('video', 'video', 'Vidéos', 'Lecteur'), tuile('documents', 'doc', 'Documents', 'PDF, Word, Excel'), tuile('cartes', 'cartes', 'Gobelets', 'Trouve la pièce'), tuile('bulles', 'bulles', 'Bulles', 'Tire et éclate'), tuile('reglages', 'reglages', 'Réglages', 'Thème, photo de fond, paroles', 'large')));
 }
 
-const ecrans = { '': ['Ma Poche', accueil], gestion: ['Gestionnaire', () => gestionnaire(vue)], musique: ['Musique', musique], video: ['Vidéos', video], documents: ['Documents', documents], cartes: ['Gobelets', () => cartes(vue)], bulles: ['Bulles', () => bulles(vue)] };
+const ecrans = { '': ['Ma Poche', accueil], reglages: ['Réglages', () => reglages(vue)], musique: ['Musique', musique], video: ['Vidéos', video], documents: ['Documents', documents], cartes: ['Gobelets', () => cartes(vue)], bulles: ['Bulles', () => bulles(vue)] };
 let quitter = null;
 export const auDepart = f => quitter = f;
 function afficher() {
   quitter?.(); quitter = null;
   const [titre, rendu] = ecrans[location.hash.slice(1)] || ecrans[''];
-  $('#titre').textContent = titre; $('#retour').hidden = !location.hash.slice(1); vue.replaceChildren(); rendu(); scrollTo(0, 0);
+  $('#titre').textContent = location.hash.slice(1) ? titre : reglage('nom') || titre; $('#retour').hidden = !location.hash.slice(1); vue.replaceChildren(); rendu(); scrollTo(0, 0);
   vue.classList.remove('entre'); void vue.offsetWidth; vue.classList.add('entre');
 }
 addEventListener('hashchange', afficher);
@@ -165,6 +165,8 @@ let invite;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; $('#installer').hidden = false; });
 $('#installer').onclick = () => { invite.prompt(); $('#installer').hidden = true; };
 navigator.serviceWorker?.register('sw.js');
+indexedDB.deleteDatabase('poche-fichiers'); // ancien gestionnaire retiré : aucun fichier du téléphone n'est touché
+appliquerReglages();
 try { pistes = await bd('readonly', s => s.getAll()); } catch { alert('Le stockage est indisponible (navigation privée ?).'); }
 file = pistes;
 const dernier = pistes.find(p => p.id === lire('dernier'));

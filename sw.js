@@ -1,6 +1,6 @@
 // Toute l'application fonctionne sans connexion
-const C = 'poche-3';
-const F = ['./', 'index.html', 'style.css', 'app.js', 'jeux.js', 'docs.js', 'convert.js', 'effets.js', 'son-lecteur.js', 'gestion.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/jszip.min.js', 'vendor/mammoth.browser.min.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'];
+const C = 'poche-4';
+const F = ['./', 'index.html', 'style.css', 'app.js', 'jeux.js', 'docs.js', 'convert.js', 'effets.js', 'son-lecteur.js', 'reglages.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/jszip.min.js', 'vendor/mammoth.browser.min.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C && n !== 'poche-ff').map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
