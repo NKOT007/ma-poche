@@ -4,8 +4,6 @@ Application tout-en-un installable sur téléphone. Elle fonctionne sans connexi
 
 **En ligne :** https://ma-poche-psi.vercel.app
 
-> Projet réalisé avec l’aide d’une IA.
-
 ## Ce qu’elle fait
 - Lecteur de musique : table de mixage, paroles, fenêtre flottante.
 - Lecteur de vidéos, avec conversion des formats non lus.
