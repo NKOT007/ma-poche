@@ -93,6 +93,36 @@ document.addEventListener('pointerdown', e => {
   o.style.left = e.clientX - r.left + 'px'; o.style.top = e.clientY - r.top + 'px'; b.append(o); setTimeout(() => o.remove(), 600);
 });
 document.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
+// Widget flottant : une petite fenêtre (image dans l'image) qui reste à l'écran par-dessus les autres applications.
+const toile = el('canvas', { width: 640, height: 360 }), mini = el('video', { muted: true, playsInline: true });
+let horloge = null;
+function peindre() {
+  const c = toile.getContext('2d'), { titre, artiste } = courant ? nom(courant) : { titre: 'Ma Poche', artiste: '' }, part = audio.duration ? audio.currentTime / audio.duration : 0;
+  c.fillStyle = '#05302A'; c.fillRect(0, 0, 640, 360); c.textAlign = 'center';
+  c.fillStyle = '#fff'; c.font = 'bold 40px system-ui, sans-serif'; c.fillText(titre, 320, 90, 600);
+  c.fillStyle = '#9FD5C4'; c.font = '28px system-ui, sans-serif'; c.fillText(artiste, 320, 135, 600);
+  c.fillStyle = '#F2B636';
+  for (let i = 0; i < 24; i++) { const haut = audio.paused ? 8 : 14 + Math.abs(Math.sin(audio.currentTime * 5 + i * 1.7)) * 80; c.fillRect(56 + i * 22, 250 - haut, 14, haut); }
+  c.fillStyle = '#ffffff33'; c.fillRect(40, 285, 560, 8); c.fillStyle = '#F2B636'; c.fillRect(40, 285, 560 * part, 8);
+  c.fillStyle = '#fff'; c.font = '24px system-ui, sans-serif'; c.fillText(temps(audio.currentTime) + ' / ' + temps(audio.duration), 320, 335);
+}
+if (document.pictureInPictureEnabled && toile.captureStream) {
+  $('#b-flotte').hidden = false;
+  $('#b-flotte').onclick = async () => {
+    if (!courant) return message('Lance d\'abord une musique.', 3000);
+    try {
+      peindre(); if (!mini.srcObject) mini.srcObject = toile.captureStream(10);
+      horloge ||= setInterval(peindre, 200);
+      await mini.play(); await mini.requestPictureInPicture();
+    } catch { clearInterval(horloge); horloge = null; message('Ton téléphone ne permet pas la fenêtre flottante ici.', 4000); }
+  };
+  mini.addEventListener('leavepictureinpicture', () => { clearInterval(horloge); horloge = null; mini.pause(); });
+}
+// Le lecteur des notifications et de l'écran verrouillé suit l'état et la position.
+if ('mediaSession' in navigator) for (const ev of ['play', 'pause', 'loadedmetadata', 'seeked', 'ratechange']) audio.addEventListener(ev, () => {
+  navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+  if (isFinite(audio.duration) && audio.duration > 0) try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate }); } catch {}
+});
 const animer = installerSon({ audio, piste: () => courant, sauver: p => bd('readwrite', s => s.put(p)), message });
 $('#ouvrir').onclick = () => { history.pushState({ lecteur: 1 }, '', location.hash); $('#lecteur').hidden = false; animer(); };
 addEventListener('popstate', () => $('#lecteur').hidden = true);
